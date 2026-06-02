@@ -1,0 +1,13 @@
+{
+  "name": "pw-concurrent-expect-repro",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal reproduction: Playwright 1.60 expect() renders an aria snapshot on every poll (full-page for not-yet-visible elements), so many concurrent toBeVisible assertions over a large DOM saturate the page main thread.",
+  "scripts": {
+    "test": "playwright test --config repro.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.60.0"
+  }
+}
