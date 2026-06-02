@@ -13,13 +13,14 @@ import { test, expect } from "@playwright/test";
 //
 // Knobs (env):
 //   REPRO_N        number of target elements / concurrent pollers (default 40)
-//   REPRO_DOM      number of filler DOM nodes (aria-tree size)     (default 6000)
+//   REPRO_DOM      filler DOM units, ×3 elements each (aria-tree size, default 1000
+//                  -> ~3000 nodes, a normal real-app page; regression is linear in this)
 //   REPRO_DELAY    ms before hidden targets flip visible           (default 1500)
 //   REPRO_SEQUENTIAL  "1" = await one at a time, else Promise.all
 //   REPRO_BROWSER  firefox | chromium | webkit                     (default firefox)
 
 const N = Number(process.env.REPRO_N ?? "40");
-const DOM = Number(process.env.REPRO_DOM ?? "6000");
+const DOM = Number(process.env.REPRO_DOM ?? "1000");
 const DELAY = Number(process.env.REPRO_DELAY ?? "1500");
 const SEQUENTIAL = process.env.REPRO_SEQUENTIAL === "1";
 

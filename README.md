@@ -101,21 +101,40 @@ Pick the browser with `REPRO_BROWSER=chromium|firefox|webkit` (default
 
 ## Expected result
 
-Measured on Firefox 150 against a `run-server` 1.60.0 (connect mode),
-`N=40 dom=6000 delay=1500`:
+Measured on Firefox 150 against a `run-server` 1.60.0 (connect mode), at the
+**default** `N=40 dom=1000 delay=1500` (≈3,000 DOM nodes — an ordinary
+real-app page):
 
-| bundle  | mode                  | `toBeVisible` wall |
-| ------- | --------------------- | ------------------ |
-| stock   | sequential (control)  | ~6,400 ms          |
-| stock   | concurrent (Promise.all) | **~79,000 ms**  |
-| patched | concurrent            | **~2,600 ms**      |
-| patched | sequential            | ~2,700 ms          |
+| bundle  | mode                     | `toBeVisible` wall |
+| ------- | ------------------------ | ------------------ |
+| stock   | sequential (control)     | ~1,800 ms          |
+| stock   | concurrent (Promise.all) | **~13,300 ms**     |
+| patched | concurrent               | **~1,900 ms**      |
 
 Neutralising the single per-poll `_ariaSnapshotForExpect` call collapses the
-concurrent case from ~79 s to ~2.6 s — the only variable changed. (Note the
-stock *sequential* run is also slower than the patched run: the per-poll
-snapshot taxes sequential polling too, just without the concurrent
-saturation.)
+concurrent case to ≈ the sequential control — the only variable changed.
+
+### It is not an artifact of a huge DOM — it scales linearly and shows at
+### ordinary page sizes
+
+`N=40 delay=1500`, varying DOM size, stock 1.60, concurrent (`Promise.all`):
+
+| DOM (≈ nodes)   | concurrent `toBeVisible` | vs ~1.8 s sequential control |
+| --------------- | ------------------------ | ---------------------------- |
+| ~300            | 2.7 s                    | ~1.3×                        |
+| ~900            | 5.0 s                    | ~2.5×                        |
+| ~1,800          | 8.4 s                    | ~4×                          |
+| ~3,000 (default)| 13.3 s                   | ~7×                          |
+| ~6,000          | 24.7 s                   | ~12×                         |
+
+The cost is the per-poll **full-page** aria-tree render, so it grows linearly
+with page size, with the number of concurrent assertions, and with how long
+the targets stay not-visible. Even a ~900-node page already shows a 2.5×
+slowdown. This was first hit on a **real** application page — a soccer
+standings table with 18 teams that fetches and displays each team's logo, then
+asserts every row's logo became visible — not a synthetic one; the synthetic
+page here just isolates it deterministically. Crank `REPRO_DOM` up or down to
+see the linear relationship.
 
 ## Notes for a real fix
 
@@ -136,6 +155,6 @@ last element) before asserting the rest in bulk.
 | `PW_TEST_CONNECT_WS_ENDPOINT` | (unset) | set → connect mode; unset → local mode (default) |
 | `REPRO_BROWSER`       | `firefox` | `chromium` \| `firefox` \| `webkit`                |
 | `REPRO_N`             | `40`      | number of target elements / concurrent pollers     |
-| `REPRO_DOM`           | `6000`    | filler DOM nodes (aria-tree size)                  |
+| `REPRO_DOM`           | `1000`    | filler DOM units, ×3 elements each (~3,000 nodes)  |
 | `REPRO_DELAY`         | `1500`    | ms before hidden targets flip visible              |
 | `REPRO_SEQUENTIAL`    | (unset)   | `1` → await one at a time; else `Promise.all`      |
